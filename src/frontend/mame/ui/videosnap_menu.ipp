@@ -78,7 +78,7 @@ void menu_select_launch::video_render(u32 flags)
 				load_driver_image(m_video->still_bitmap, snapfile, *driver, ui().options().video_inherit_parent());
 		}
 
-		
+
 		std::string filename = videosnap::local_video_path(relative + ".mp4", ui().options().video_directory());
 		if (filename.empty() && ui().options().video_inherit_parent())
 		{
@@ -107,7 +107,7 @@ void menu_select_launch::video_render(u32 flags)
 			m_video->player.start(filename);
 		}
 	}
-	
+
 	auto &preview = *m_video;
 	auto const draw_failure = [this, &preview] ()
 	{
@@ -122,7 +122,7 @@ void menu_select_launch::video_render(u32 flags)
 				mame_ui_manager::NORMAL, ui().colors().text_color(), ui().colors().text_bg_color(),
 				nullptr, nullptr, m_info_line_height);
 	};
-	
+
 	videosnap::frame next;
 	if (preview.player.take_frame(next))
 	{
@@ -157,24 +157,24 @@ void menu_select_launch::video_render(u32 flags)
 		preview.display_aspect = double(preview.still_bitmap.width()) / preview.still_bitmap.height();
 	}
 
-	
+
 	float const available_width = m_right_content_hbounds.second - m_right_content_hbounds.first;
-	
+
 	float const available_height = m_right_content_vbounds.second - m_right_content_vbounds.first;
-	
+
 	float const ratio = float(preview.display_aspect) * x_aspect();
 	if ((available_width <= 0) || (available_height <= 0) || !(ratio > 0))
 		return;
-	
+
 	float width = available_width;
 	float height = available_height;
 	if ((width / height) > ratio)
 		width = height * ratio;
 	else
 		height = width / ratio;
-	
+
 	float const left = m_right_content_hbounds.first + (available_width - width) * 0.5F;
-	
+
 	float const top = m_right_content_vbounds.first + (available_height - height) * 0.5F;
 	container().add_quad(left, top, left + width, top + height, rgb_t::white(),
 		preview.texture.get(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
