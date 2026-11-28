@@ -39,14 +39,14 @@
 
 // Video Snap Preview options
 #if defined(MAME_VIDEO_SNAPS)
-#define OPTION_VIDEO_DIRECTORY          "video_directory"
-#define OPTION_VIDEO_PREVIEW_ENABLE      "video_preview_enable"
-#define OPTION_FFMPEG_PATH               "ffmpeg_path"
-#define OPTION_VIDEO_ENABLE_AUDIO         "video_enable_audio"
-#define OPTION_VIDEO_VOLUME        "video_volume"
-#define OPTION_VIDEO_INHERIT_PARENT            "video_inherit_parent"
-#define OPTION_VIDEO_IMAGE_FALLBACK             "video_image_fallback"
-#define OPTION_VIDEO_IMAGE_FALLBACK_DIRECTORY   "video_image_fallback_directory"
+#define OPTION_VIDEO_DIRECTORY                "video_directory"
+#define OPTION_VIDEO_PREVIEW_ENABLE           "video_preview_enable"
+#define OPTION_FFMPEG_PATH                    "ffmpeg_path"
+#define OPTION_VIDEO_ENABLE_AUDIO              "video_enable_audio"
+#define OPTION_VIDEO_VOLUME                   "video_volume"
+#define OPTION_VIDEO_INHERIT_PARENT           "video_inherit_parent"
+#define OPTION_VIDEO_IMAGE_FALLBACK           "video_image_fallback"
+#define OPTION_VIDEO_IMAGE_FALLBACK_DIRECTORY "video_image_fallback_directory"
 #endif
 
 // core misc options
