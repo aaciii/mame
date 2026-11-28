@@ -235,7 +235,9 @@ configuration { }
 			MAME_DIR .. "src/frontend/mame/ui/videosnap_paths.h",
 			MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.cpp",
 			MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.h",
-			MAME_DIR .. "src/frontend/mame/ui/videosnap_menu.ipp,
-    }
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_menu.ipp",
+		}
+	end
+configuration { }
 end
 configuration { }
