@@ -239,5 +239,3 @@ configuration { }
 		}
 	end
 configuration { }
-end
-configuration { }
