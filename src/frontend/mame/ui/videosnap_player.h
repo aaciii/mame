@@ -13,7 +13,7 @@ namespace videosnap {
 struct frame {
 	int width = 0, height = 0;
 	double display_aspect = 1.0;
-	
+
 	std::uint64_t sequence = 0, loop = 0;
 	std::vector<std::uint32_t> argb;
 };
