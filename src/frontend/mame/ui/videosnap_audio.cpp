@@ -130,7 +130,7 @@ struct audio_output::implementation {
 			auto const &s = self.ring[rd % capacity];
 			if (s.index > target + 1)
 				continue;
-			
+
 			float const left = std::clamp(s.left * self.gain, -1.0F, 1.0F);
 			float const right = std::clamp(s.right * self.gain, -1.0F, 1.0F);
 			if (self.channels == 1) dst[i] = (left + right) * 0.5F;
@@ -170,23 +170,23 @@ struct audio_output::implementation {
 			int const opened = ff.avformat_open_input(&r.format, filename.c_str(), nullptr, &options);
 			ff.av_dict_free(&options);
 			ffcheck(ff, opened, "Open preview audio");
-			
+
 			ffcheck(ff, ff.avformat_find_stream_info(r.format, nullptr), "Read audio streams");
-			
+
 			int const index = ff.av_find_best_stream(r.format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
 			if (index == AVERROR_STREAM_NOT_FOUND) {
 				ready.store(true, std::memory_order_release);
 				return; // A video-only file is not an error.
 			}
-			
+
 			ffcheck(ff, index, "Find preview audio");
-			
+
 			AVStream *stream = r.format->streams[index];
-			
+
 			auto const *decoder = ff.avcodec_find_decoder(stream->codecpar->codec_id);
 			if (!decoder)
 				throw std::runtime_error("No decoder for preview audio");
-			
+
 			r.codec = ff.avcodec_alloc_context3(decoder);
 			if (!r.codec)
 				throw std::bad_alloc();
@@ -196,20 +196,20 @@ struct audio_output::implementation {
 			ffcheck(ff, ff.avcodec_open2(r.codec, decoder, nullptr), "Open audio decoder");
 			if (r.codec->sample_rate <= 0 || r.codec->ch_layout.nb_channels <= 0)
 				throw std::runtime_error("Invalid preview audio format");
-			
+
 			pacheck(Pa_Initialize(), "Initialize preview audio output");
 			r.pa_initialized = true;
-			
+
 			PaDeviceIndex const device = Pa_GetDefaultOutputDevice();
 			if (device == paNoDevice)
 				throw std::runtime_error("No default audio output device");
-			
+
 			auto const *info = Pa_GetDeviceInfo(device);
 			if (!info || info->maxOutputChannels < 1)
 				throw std::runtime_error("Default audio output is unavailable");
-			
+
 			channels = std::min(2, info->maxOutputChannels);
-			
+
 			PaStreamParameters output{};
 			output.device = device;
 			output.channelCount = channels;
@@ -218,29 +218,29 @@ struct audio_output::implementation {
 			if (Pa_IsFormatSupported(nullptr, &output, sample_rate) != paFormatIsSupported)
 				sample_rate = int(info->defaultSampleRate);
 			pacheck(Pa_IsFormatSupported(nullptr, &output, sample_rate), "Preview output format");
-			
+
 			AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
 			ffcheck(ff, ff.swr_alloc_set_opts2(&r.swr, &stereo, AV_SAMPLE_FMT_FLT, sample_rate,
 				&r.codec->ch_layout, r.codec->sample_fmt, r.codec->sample_rate, 0, nullptr), "Allocate audio resampler");
 			ffcheck(ff, ff.swr_init(r.swr), "Initialize audio resampler");
-			
+
 			pacheck(Pa_OpenStream(&r.stream, nullptr, &output, sample_rate,
 				paFramesPerBufferUnspecified, paNoFlag, callback, this), "Open preview audio output");
 			if (auto const *stream_info = Pa_GetStreamInfo(r.stream))
 				latency = stream_info->outputLatency;
 			pacheck(Pa_StartStream(r.stream), "Start preview audio output");
 			has_output = true;
-			
+
 			r.packet = ff.av_packet_alloc();
 			r.frame = ff.av_frame_alloc();
 			if (!r.packet || !r.frame)
 				throw std::bad_alloc();
-			
+
 			bool have_position = false;
 			std::int64_t position = 0;
-			
+
 			std::vector<float> converted;
-			
+
 			auto convert = [&](AVFrame *frame) {
 				int const input_count = frame ? frame->nb_samples : 0;
 				auto const delay = ff.swr_get_delay(r.swr, r.codec->sample_rate);
@@ -250,7 +250,7 @@ struct audio_output::implementation {
 					return 0;
 				converted.resize(std::size_t(output_count) * 2);
 				auto *bytes = reinterpret_cast<std::uint8_t *>(converted.data());
-				
+
 				std::uint8_t *planes[] = {bytes};
 				int count = 0;
 				if (frame) {
@@ -264,9 +264,9 @@ struct audio_output::implementation {
 				push(converted.data(), count, position);
 				return count;
 			};
-			
+
 			auto receive = [&]() {
-				
+
 				for (;;) {
 					if (cancelled())
 						return;
@@ -285,7 +285,7 @@ struct audio_output::implementation {
 					ff.av_frame_unref(r.frame);
 				}
 			};
-			
+
 			for (;;) {
 				if (cancelled())
 					return;
@@ -327,7 +327,7 @@ audio_output::audio_output(ffmpeg_api const &ff, std::string filename, double or
 	: m_impl(std::make_unique<implementation>(ff, std::move(filename), origin, volume, cancel, epoch)) { }
 audio_output::~audio_output() = default;
 bool audio_output::wait_ready(std::chrono::milliseconds timeout) {
-	
+
 	auto const end = std::chrono::steady_clock::now() + timeout;
 	while (!m_impl->ready.load(std::memory_order_acquire)) {
 		if (m_impl->cancelled() || std::chrono::steady_clock::now() >= end)
