@@ -48,7 +48,8 @@ fs::path executable_directory() {
 		return fs::path(buffer.data()).parent_path();
 #else
 	auto const link = fs::read_symlink("/proc/self/exe", ec);
-	if (!ec) return link.parent_path();
+	if (!ec)
+		return link.parent_path();
 #endif
 	auto const current = fs::current_path(ec);
 	return ec ? fs::path() : current;
@@ -130,7 +131,8 @@ std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<voi
 }
 ffmpeg_api const *ffmpeg(std::string const &folder) {
 	std::lock_guard<std::mutex> lock(g_mutex);
-	if (g_api) return g_api.get();
+	if (g_api)
+		return g_api.get();
 	auto const now = std::chrono::steady_clock::now();
 	if (g_attempted && (folder == g_attempt_folder) && ((now - g_attempt_time) < std::chrono::seconds(2)))
 		return nullptr;
