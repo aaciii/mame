@@ -23,7 +23,8 @@ double steady_seconds() {
 	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 void ffcheck(ffmpeg_api const &ff, int result, char const *where) {
-	if (result >= 0) return;
+	if (result >= 0)
+		return;
 	char text[AV_ERROR_MAX_STRING_SIZE]{};
 	ff.av_strerror(result, text, sizeof(text));
 	throw std::runtime_error(std::string(where) + ": " + text);
@@ -43,8 +44,13 @@ struct audio_resources {
 	PaStream *stream = nullptr;
 	bool pa_initialized = false;
 	~audio_resources() {
-		if (stream) { Pa_AbortStream(stream); Pa_CloseStream(stream); }
-		if (pa_initialized) Pa_Terminate();
+		if (stream)
+		{
+			Pa_AbortStream(stream);
+			Pa_CloseStream(stream);
+		}
+		if (pa_initialized)
+			Pa_Terminate();
 		ff.swr_free(&swr);
 		ff.av_frame_free(&frame);
 		ff.av_packet_free(&packet);
@@ -89,28 +95,34 @@ struct audio_output::implementation {
 		auto &self = *static_cast<implementation *>(opaque);
 		auto *dst = static_cast<float *>(output);
 		std::fill_n(dst, std::size_t(count) * self.channels, 0.0F);
-		if (self.cancelled()) return paAbort;
+		if (self.cancelled())
+			return paAbort;
 		if (!self.mapped) {
 			self.pa_to_steady = steady_seconds() - time->currentTime;
 			self.mapped = true;
 		}
 		double const start = self.epoch.load(std::memory_order_acquire);
-		if (!(start > 0)) return paContinue;
+		if (!(start > 0))
+			return paContinue;
 		double dac = time->outputBufferDacTime;
 		if (!std::isfinite(dac) || dac < time->currentTime)
 			dac = time->currentTime + self.latency;
 		double const desired = (dac + self.pa_to_steady - start) * self.sample_rate;
-		if (!std::isfinite(desired)) return paContinue;
+		if (!std::isfinite(desired))
+			return paContinue;
 		std::int64_t const first = std::llround(desired);
 		auto rd = self.read.load(std::memory_order_relaxed);
 		auto const wr = self.written.load(std::memory_order_acquire);
 		for (unsigned long i = 0; i < count; ++i) {
 			auto const target = first + std::int64_t(i);
-			if (target < 0) continue;
+			if (target < 0)
+				continue;
 			while (rd < wr && self.ring[rd % capacity].index < target) ++rd;
-			if (rd == wr) continue;
+			if (rd == wr)
+				continue;
 			auto const &s = self.ring[rd % capacity];
-			if (s.index > target + 1) continue;
+			if (s.index > target + 1)
+				continue;
 			float const left = std::clamp(s.left * self.gain, -1.0F, 1.0F);
 			float const right = std::clamp(s.right * self.gain, -1.0F, 1.0F);
 			if (self.channels == 1) dst[i] = (left + right) * 0.5F;
@@ -137,7 +149,8 @@ struct audio_output::implementation {
 		try {
 			audio_resources r(ff);
 			r.format = ff.avformat_alloc_context();
-			if (!r.format) throw std::bad_alloc();
+			if (!r.format)
+				throw std::bad_alloc();
 			r.format->interrupt_callback.callback = [](void *p) -> int {
 				return static_cast<implementation *>(p)->cancelled() ? 1 : 0;
 			};
@@ -156,9 +169,11 @@ struct audio_output::implementation {
 			ffcheck(ff, index, "Find preview audio");
 			AVStream *stream = r.format->streams[index];
 			auto const *decoder = ff.avcodec_find_decoder(stream->codecpar->codec_id);
-			if (!decoder) throw std::runtime_error("No decoder for preview audio");
+			if (!decoder)
+				throw std::runtime_error("No decoder for preview audio");
 			r.codec = ff.avcodec_alloc_context3(decoder);
-			if (!r.codec) throw std::bad_alloc();
+			if (!r.codec)
+				throw std::bad_alloc();
 			ffcheck(ff, ff.avcodec_parameters_to_context(r.codec, stream->codecpar), "Copy audio codec");
 			r.codec->pkt_timebase = stream->time_base;
 			r.codec->thread_count = 1;
@@ -168,7 +183,8 @@ struct audio_output::implementation {
 			pacheck(Pa_Initialize(), "Initialize preview audio output");
 			r.pa_initialized = true;
 			PaDeviceIndex const device = Pa_GetDefaultOutputDevice();
-			if (device == paNoDevice) throw std::runtime_error("No default audio output device");
+			if (device == paNoDevice)
+				throw std::runtime_error("No default audio output device");
 			auto const *info = Pa_GetDeviceInfo(device);
 			if (!info || info->maxOutputChannels < 1)
 				throw std::runtime_error("Default audio output is unavailable");
@@ -193,7 +209,8 @@ struct audio_output::implementation {
 			has_output = true;
 			r.packet = ff.av_packet_alloc();
 			r.frame = ff.av_frame_alloc();
-			if (!r.packet || !r.frame) throw std::bad_alloc();
+			if (!r.packet || !r.frame)
+				throw std::bad_alloc();
 			bool have_position = false;
 			std::int64_t position = 0;
 			std::vector<float> converted;
@@ -202,7 +219,8 @@ struct audio_output::implementation {
 				auto const delay = ff.swr_get_delay(r.swr, r.codec->sample_rate);
 				int const output_count = int(ff.av_rescale_rnd(delay + input_count,
 					sample_rate, r.codec->sample_rate, AV_ROUND_UP));
-				if (output_count <= 0) return 0;
+				if (output_count <= 0)
+					return 0;
 				converted.resize(std::size_t(output_count) * 2);
 				auto *bytes = reinterpret_cast<std::uint8_t *>(converted.data());
 				std::uint8_t *planes[] = {bytes};
@@ -220,9 +238,11 @@ struct audio_output::implementation {
 			};
 			auto receive = [&]() {
 				for (;;) {
-					if (cancelled()) return;
+					if (cancelled())
+						return;
 					int const got = ff.avcodec_receive_frame(r.codec, r.frame);
-					if (got == AVERROR(EAGAIN) || got == AVERROR_EOF) return;
+					if (got == AVERROR(EAGAIN) || got == AVERROR_EOF)
+						return;
 					ffcheck(ff, got, "Decode preview audio");
 					if (!have_position) {
 						if (r.frame->best_effort_timestamp != AV_NOPTS_VALUE) {
@@ -236,9 +256,11 @@ struct audio_output::implementation {
 				}
 			};
 			for (;;) {
-				if (cancelled()) return;
+				if (cancelled())
+					return;
 				int const got = ff.av_read_frame(r.format, r.packet);
-				if (got == AVERROR_EOF) break;
+				if (got == AVERROR_EOF)
+					break;
 				ffcheck(ff, got, "Read preview audio packet");
 				if (r.packet->stream_index == index) {
 					ffcheck(ff, ff.avcodec_send_packet(r.codec, r.packet), "Send audio packet");
@@ -253,10 +275,18 @@ struct audio_output::implementation {
 			// Keep the callback alive while its queued tail drains.
 			while (!cancelled()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
 		} catch (std::exception const &e) {
-			if (!cancelled()) { std::lock_guard<std::mutex> lock(mutex); failure = e.what(); }
+			if (!cancelled())
+			{
+				std::lock_guard<std::mutex> lock(mutex);
+				failure = e.what();
+			}
 			ready.store(true, std::memory_order_release);
 		} catch (...) {
-			if (!cancelled()) { std::lock_guard<std::mutex> lock(mutex); failure = "Unknown preview audio failure"; }
+			if (!cancelled())
+			{
+				std::lock_guard<std::mutex> lock(mutex);
+				failure = "Unknown preview audio failure";
+			}
 			ready.store(true, std::memory_order_release);
 		}
 	}
@@ -268,7 +298,8 @@ audio_output::~audio_output() = default;
 bool audio_output::wait_ready(std::chrono::milliseconds timeout) {
 	auto const end = std::chrono::steady_clock::now() + timeout;
 	while (!m_impl->ready.load(std::memory_order_acquire)) {
-		if (m_impl->cancelled() || std::chrono::steady_clock::now() >= end) return false;
+		if (m_impl->cancelled() || std::chrono::steady_clock::now() >= end)
+			return false;
 		std::this_thread::sleep_for(std::chrono::milliseconds(2));
 	}
 	return true;
