@@ -134,12 +134,12 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 		check(ff, ff.avformat_find_stream_info(r.format, nullptr), "Read stream information");
 		int stream_index = ff.av_find_best_stream(r.format, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
 		check(ff, stream_index, "Find video stream");
-		
+
 		AVStream *stream = r.format->streams[stream_index];
 		AVCodec const *decoder = ff.avcodec_find_decoder(stream->codecpar->codec_id);
 		if (!decoder)
 			throw std::runtime_error("No installed decoder for this video");
-		
+
 		r.codec = ff.avcodec_alloc_context3(decoder);
 		if (!r.codec)
 			throw std::bad_alloc();
@@ -148,31 +148,31 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 		r.codec->thread_count = 2;
 		r.codec->max_pixels = 8192LL * 8192LL;
 		check(ff, ff.avcodec_open2(r.codec, decoder, nullptr), "Open decoder");
-		
+
 		r.packet = ff.av_packet_alloc();
 		r.decoded = ff.av_frame_alloc();
 		if (!r.packet || !r.decoded)
 			throw std::bad_alloc();
-		
+
 		AVRational rate = ff.av_guess_frame_rate(r.format, stream, nullptr);
-		
+
 		double nominal = rate.num > 0 && rate.den > 0 ? av_q2d(av_inv_q(rate)) : 1.0 / 30.0;
 		nominal = std::clamp(nominal, 1.0 / 240.0, 1.0);
-		
+
 		std::uint64_t sequence = 0, loop = 0;
-		
+
 		for (;;) {
 			if (m_cancel.load())
 				return;
-			
+
 			bool first = true;
 			double base_pts = 0, previous = -nominal;
-			
+
 			auto epoch = clock::now();
 			std::atomic<double> audio_epoch{0.0};
-			
+
 			std::unique_ptr<audio_output> audio;
-			
+
 			auto report_audio_failure = [this](std::string const &message) {
 				{
 					std::lock_guard<std::mutex> lock(m_mutex);
@@ -182,11 +182,11 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 				osd_printf_warning("Video preview audio: %s\n", message);
 #endif
 			};
-			
+
 			std::uint64_t loop_frames = 0;
-			
+
 			auto receive = [&]() {
-				
+
 				for (;;) {
 					if (m_cancel.load())
 						return;
@@ -232,41 +232,41 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 						first = false;
 					}
 
-					
+
 					double pts = raw - base_pts;
 					if (!std::isfinite(pts) || pts < 0 || pts <= previous)
 						pts = previous + nominal;
 					if (pts - previous > 10.0)
 						throw std::runtime_error("Invalid preview timestamp gap");
 					previous = pts;
-					
+
 					auto deadline = epoch + std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(pts));
 					if (!wait_until(deadline))
 						return;
-					
+
 					double factor = std::min(1.0, 960.0 / std::max(f->width, f->height));
-					
+
 					frame output;
 					output.width = std::max(1, int(f->width * factor));
 					output.height = std::max(1, int(f->height * factor));
-					
+
 					AVRational sar = ff.av_guess_sample_aspect_ratio(r.format, stream, f);
 					output.display_aspect = double(f->width) / f->height;
 					if (sar.num > 0 && sar.den > 0) output.display_aspect *= av_q2d(sar);
 					output.sequence = ++sequence;
 					output.loop = loop;
-					
+
 					std::vector<std::uint8_t> rgba(std::size_t(output.width) * output.height * 4);
 					r.scale = ff.sws_getCachedContext(r.scale, f->width, f->height,
 						static_cast<AVPixelFormat>(f->format), output.width, output.height,
 						AV_PIX_FMT_RGBA, SWS_BILINEAR, nullptr, nullptr, nullptr);
 					if (!r.scale)
 						throw std::runtime_error("Cannot create pixel converter");
-					
+
 					std::uint8_t *planes[4] = {rgba.data(), nullptr, nullptr, nullptr};
-					
+
 					int strides[4] = {output.width * 4, 0, 0, 0};
-					
+
 					int rows = ff.sws_scale(r.scale, f->data, f->linesize, 0, f->height, planes, strides);
 					if (rows != output.height)
 						throw std::runtime_error("Incomplete converted frame");
@@ -284,7 +284,7 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 					ff.av_frame_unref(f);
 				}
 			};
-			
+
 			for (;;) {
 				if (m_cancel.load())
 					return;
