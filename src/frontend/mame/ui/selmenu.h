@@ -385,11 +385,11 @@ private:
 	void draw_right_box_heading(u32 flags, bool larrow, bool rarrow, std::string_view text);
 
 #if defined(MAME_VIDEO_SNAPS)
-    class video_preview;
-    std::unique_ptr<video_preview> m_video;
-    void video_render(u32 flags);
-    void stop_video_preview();
-    virtual bool needs_continuous_update() const override;
+	class video_preview;
+	std::unique_ptr<video_preview> m_video;
+	void video_render(u32 flags);
+	void stop_video_preview();
+	virtual bool needs_continuous_update() const override;
 #endif
 
 	// images render
