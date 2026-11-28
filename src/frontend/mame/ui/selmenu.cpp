@@ -58,7 +58,7 @@ std::pair<char const *, char const *> RIGHT_PANEL_NAMES[RP_LAST + 1] = {
 		{ "image", N_("Images") },
 		{ "info", N_("Info") },
 #if defined(MAME_VIDEO_SNAPS)
-	{ "video", N_("Video") },
+		{ "video", N_("Video") },
 #endif
 };
 
@@ -3479,7 +3479,7 @@ void menu_select_launch::draw_right_panel(u32 flags)
 {
 #if defined(MAME_VIDEO_SNAPS)
 	if (!show_right_panel() || (m_right_panel != RP_VIDEO) || !is_active() || (flags & PROCESS_NOINPUT))
-        stop_video_preview();
+		stop_video_preview();
 #endif
 	if (show_right_panel())
 	{
@@ -3504,7 +3504,7 @@ void menu_select_launch::draw_right_panel(u32 flags)
 			arts_render(flags);
 #if defined(MAME_VIDEO_SNAPS)
 		else if (m_right_panel == RP_VIDEO)
-            video_render(flags);
+			video_render(flags);
 #endif
 		else
 			infos_render(flags);
