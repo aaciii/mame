@@ -3501,13 +3501,13 @@ void menu_select_launch::draw_right_panel(u32 flags)
 		}
 
 		if (m_right_panel == RP_IMAGES)
-            arts_render(flags);
+			arts_render(flags);
 #if defined(MAME_VIDEO_SNAPS)
-        else if (m_right_panel == RP_VIDEO)
+		else if (m_right_panel == RP_VIDEO)
             video_render(flags);
 #endif
-        else
-            infos_render(flags);
+		else
+			infos_render(flags);
 	}
 	else
 	{
