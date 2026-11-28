@@ -58,7 +58,7 @@ std::pair<char const *, char const *> RIGHT_PANEL_NAMES[RP_LAST + 1] = {
 		{ "image", N_("Images") },
 		{ "info", N_("Info") },
 #if defined(MAME_VIDEO_SNAPS)
-        { "video", N_("Video") },
+	{ "video", N_("Video") },
 #endif
 };
 
@@ -964,7 +964,7 @@ void menu_select_launch::menu_activated()
 void menu_select_launch::menu_deactivated()
 {
 #if defined(MAME_VIDEO_SNAPS)
-    stop_video_preview();
+	stop_video_preview();
 #endif
 	ui().options().set_value(OPTION_HIDE_PANELS, m_panels_status, OPTION_PRIORITY_CMDLINE);
 }
@@ -3478,7 +3478,7 @@ void menu_select_launch::draw(u32 flags)
 void menu_select_launch::draw_right_panel(u32 flags)
 {
 #if defined(MAME_VIDEO_SNAPS)
-    if (!show_right_panel() || (m_right_panel != RP_VIDEO) || !is_active() || (flags & PROCESS_NOINPUT))
+	if (!show_right_panel() || (m_right_panel != RP_VIDEO) || !is_active() || (flags & PROCESS_NOINPUT))
         stop_video_preview();
 #endif
 	if (show_right_panel())
