@@ -4,6 +4,7 @@
 #include <chrono>
 #include <memory>
 #include <string>
+
 namespace videosnap {
 struct ffmpeg_api;
 class audio_output {
