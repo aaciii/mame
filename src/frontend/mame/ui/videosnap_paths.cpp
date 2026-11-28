@@ -52,11 +52,14 @@ std::string local_video_path(std::string const &relative, std::string const &sea
 	try
 	{
 		static auto const directory = executable_directory();
-		if (directory.empty()) return {};
+		if (directory.empty())
+			return {};
 		auto const child = std::filesystem::path(std::u8string(relative.begin(), relative.end()));
-		if (child.is_absolute() || child.has_root_name()) return {};
+		if (child.is_absolute() || child.has_root_name())
+			return {};
 		for (auto const &part : child)
-			if (part == "..") return {};
+			if (part == "..")
+				return {};
 		std::size_t begin = 0;
 		while (begin <= search_path.size())
 		{
