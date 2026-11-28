@@ -33,6 +33,7 @@ std::string path_text(fs::path const &path) {
 	auto const utf8 = path.u8string();
 	return std::string(reinterpret_cast<char const *>(utf8.data()), utf8.size());
 }
+
 fs::path executable_directory() {
 	std::error_code ec;
 #if defined(_WIN32)
@@ -54,6 +55,7 @@ fs::path executable_directory() {
 	auto const current = fs::current_path(ec);
 	return ec ? fs::path() : current;
 }
+
 std::string library_name(char const *stem, int major) {
 #if defined(_WIN32)
 	return std::string(stem) + "-" + std::to_string(major) + ".dll";
@@ -82,6 +84,7 @@ void *find_symbol(void *library, char const *name) {
 	return dlsym(library, name);
 #endif
 }
+
 void close_library(void *library) {
 #if defined(_WIN32)
 	FreeLibrary(reinterpret_cast<HMODULE>(library));
@@ -89,6 +92,7 @@ void close_library(void *library) {
 	dlclose(library);
 #endif
 }
+
 struct library_info { char const *stem; int major; };
 std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<void *> &opened) {
 	library_info const libraries[5] = {
@@ -126,9 +130,11 @@ std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<voi
 		if ((found[i] >> 16) != unsigned(libraries[i].major))
 			return std::string(libraries[i].stem) + " has the wrong version";
 	}
+
 	return std::string();
 }
 }
+
 ffmpeg_api const *ffmpeg(std::string const &folder) {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	if (g_api)
@@ -160,6 +166,7 @@ ffmpeg_api const *ffmpeg(std::string const &folder) {
 			g_api = std::move(api);
 			break;
 		}
+
 		for (auto it = opened.rbegin(); it != opened.rend(); ++it) close_library(*it);
 		if (first_error.empty()) first_error = problem;
 	}
@@ -173,6 +180,7 @@ ffmpeg_api const *ffmpeg(std::string const &folder) {
 	g_error = "FFmpeg not available: " + first_error;
 	return nullptr;
 }
+
 std::string ffmpeg_error() {
 	std::lock_guard<std::mutex> lock(g_mutex);
 	return g_error;
