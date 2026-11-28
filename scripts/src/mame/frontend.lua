@@ -224,18 +224,18 @@ configuration { }
 		end
 		if _OPTIONS["NO_USE_PORTAUDIO"] == "1" then
 			error("Video Snap Preview audio requires PortAudio; do not set NO_USE_PORTAUDIO=1")
-    end
+		end
 		includedirs { inc, ext_includedir("portaudio") }
 		files {
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_player.cpp",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_audio.cpp",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_audio.h",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_player.h",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_paths.cpp",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_paths.h",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.cpp",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.h",
-        MAME_DIR .. "src/frontend/mame/ui/videosnap_menu.ipp",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_player.cpp",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_audio.cpp",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_audio.h",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_player.h",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_paths.cpp",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_paths.h",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.cpp",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_ffmpeg.h",
+			MAME_DIR .. "src/frontend/mame/ui/videosnap_menu.ipp,
     }
 end
 configuration { }
