@@ -42,11 +42,13 @@ std::filesystem::path executable_directory()
 	if ((length > 0) && (std::size_t(length) < buffer.size()))
 		return std::filesystem::path(std::string(buffer.data(), length)).parent_path();
 #endif
+	
 	std::error_code error;
 	auto result = std::filesystem::current_path(error);
 	return error ? std::filesystem::path() : result;
 }
 }
+
 std::string local_video_path(std::string const &relative, std::string const &search_path)
 {
 	try
@@ -60,18 +62,24 @@ std::string local_video_path(std::string const &relative, std::string const &sea
 		for (auto const &part : child)
 			if (part == "..")
 				return {};
+		
 		std::size_t begin = 0;
 		while (begin <= search_path.size())
 		{
+			
 			auto const end = search_path.find(';', begin);
+			
 			auto const entry = search_path.substr(begin,
 				end == std::string::npos ? std::string::npos : end - begin);
 			if (!entry.empty())
 			{
+				
 				auto search_directory = std::filesystem::path(std::u8string(entry.begin(), entry.end()));
 				if (search_directory.is_relative())
 					search_directory = directory / search_directory;
+				
 				auto const filename = search_directory / child;
+				
 				std::error_code error;
 				if (std::filesystem::is_regular_file(filename, error) && !error)
 				{
@@ -79,12 +87,15 @@ std::string local_video_path(std::string const &relative, std::string const &sea
 					return std::string(reinterpret_cast<char const *>(utf8.data()), utf8.size());
 				}
 			}
+
 			if (end == std::string::npos)
 				break;
 			begin = end + 1;
 		}
+
 		return {};
 	}
+
 	catch (std::filesystem::filesystem_error const &) { return {}; }
 }
 }
