@@ -10,8 +10,8 @@
 
 #include "emu.h"
 #include "ui/dirmenu.h"
-#include "ui/moptions.h"
 
+#include "ui/moptions.h"
 #include "ui/ui.h"
 #include "ui/utils.h"
 

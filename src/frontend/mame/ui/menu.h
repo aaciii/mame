@@ -343,6 +343,7 @@ protected:
 	// draw additional menu content
 	virtual void recompute_metrics(uint32_t width, uint32_t height, float aspect);
 	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2);
+	virtual bool needs_continuous_update() const { return false; }
 
 	// access to pointer state
 	bool have_pointer() const noexcept { return m_global_state.have_pointer(); }
@@ -365,7 +366,6 @@ protected:
 	virtual bool custom_mouse_scroll(int lines);
 
 	// event notifications
-	virtual bool needs_continuous_update() const { return false; }
 	virtual void menu_activated();
 	virtual void menu_deactivated();
 	virtual void menu_dismissed();

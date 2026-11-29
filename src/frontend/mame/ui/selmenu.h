@@ -145,6 +145,9 @@ protected:
 
 	virtual void recompute_metrics(uint32_t width, uint32_t height, float aspect) override;
 	virtual void custom_render(uint32_t flags, void *selectedref, float top, float bottom, float origx1, float origy1, float origx2, float origy2) override;
+#if defined(MAME_VIDEO_SNAPS)
+	virtual bool needs_continuous_update() const override;
+#endif
 	virtual void menu_activated() override;
 	virtual void menu_deactivated() override;
 
@@ -386,10 +389,8 @@ private:
 
 #if defined(MAME_VIDEO_SNAPS)
 	class video_preview;
-	std::unique_ptr<video_preview> m_video;
 	void video_render(u32 flags);
 	void stop_video_preview();
-	virtual bool needs_continuous_update() const override;
 #endif
 
 	// images render
@@ -481,11 +482,14 @@ private:
 
 	u8                          m_panels_status;
 	u8                          m_right_panel;
-	u8                          m_right_panel_last;
+	u8 const                    m_right_panel_last;
 	bool                        m_has_icons;
 	bool                        m_switch_image;
 	u8                          m_image_view;
 	flags_cache                 m_flags;
+#if defined(MAME_VIDEO_SNAPS)
+	std::unique_ptr<video_preview> m_video;
+#endif
 };
 
 } // namespace ui

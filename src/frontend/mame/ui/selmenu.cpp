@@ -10,14 +10,14 @@
 
 #include "emu.h"
 #include "ui/selmenu.h"
-#if defined(MAME_VIDEO_SNAPS)
-#include "ui/videosnap_player.h"
-#include "ui/videosnap_paths.h"
-#endif
 
 #include "ui/datmenu.h"
 #include "ui/info.h"
 #include "ui/inifile.h"
+#if defined(MAME_VIDEO_SNAPS)
+#include "ui/videosnap_paths.h"
+#include "ui/videosnap_player.h"
+#endif
 
 #include "audit.h"
 #include "cheat.h"
@@ -54,7 +54,7 @@ namespace ui {
 
 namespace {
 
-std::pair<char const *, char const *> RIGHT_PANEL_NAMES[RP_LAST + 1] = {
+constexpr std::pair<char const *, char const *> RIGHT_PANEL_NAMES[RP_LAST + 1] = {
 		{ "image", N_("Images") },
 		{ "info", N_("Info") },
 #if defined(MAME_VIDEO_SNAPS)
@@ -3538,10 +3538,10 @@ void menu_select_launch::draw_right_box_tabs(u32 flags)
 
 	// check size
 	float text_size = 1.0f;
-	for (auto & elem : buffer)
+	for (int i = RP_FIRST; i <= m_right_panel_last; ++i)
 	{
-		auto textlen = get_string_width(elem) + 0.01f;
-		float tmp_size = (textlen > tabwidth) ? (tabwidth / textlen) : 1.0f;
+		auto const textlen = get_string_width(buffer[i]) + 0.01f;
+		float const tmp_size = (textlen > tabwidth) ? (tabwidth / textlen) : 1.0f;
 		text_size = std::min(text_size, tmp_size);
 	}
 
