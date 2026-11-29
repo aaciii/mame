@@ -1,10 +1,17 @@
-// SPDX-License-Identifier: BSD-3-Clause
+// license:BSD-3-Clause
+
 class menu_select_launch::video_preview
 {
 public:
+
 	explicit video_preview(render_manager &render)
 		: texture(render.texture_alloc(render_texture::hq_scale), render) { }
-	~video_preview() { player.stop(); }
+
+	~video_preview()
+	{
+		player.stop();
+	}
+
 	videosnap::player player;
 	bitmap_argb32 still_bitmap;
 	bitmap_argb32 frame_bitmap;
@@ -37,7 +44,7 @@ void menu_select_launch::video_render(u32 flags)
 	ui_software_info const *software;
 	ui_system_info const *system;
 	get_selection(software, system);
-	game_driver const *driver = system ? system->driver : (software ? software->driver : nullptr);
+	game_driver const *const driver = system ? system->driver : (software ? software->driver : nullptr);
 	if (!driver)
 	{
 		stop_video_preview();
@@ -78,7 +85,6 @@ void menu_select_launch::video_render(u32 flags)
 				load_driver_image(m_video->still_bitmap, snapfile, *driver, ui().options().video_inherit_parent());
 		}
 
-
 		std::string filename = videosnap::local_video_path(relative + ".mp4", ui().options().video_directory());
 		if (filename.empty() && ui().options().video_inherit_parent())
 		{
@@ -111,7 +117,7 @@ void menu_select_launch::video_render(u32 flags)
 	auto &preview = *m_video;
 	auto const draw_failure = [this, &preview] ()
 	{
-		if (preview.displaying_video || (preview.player.status() != videosnap::state::failed))
+		if (preview.displaying_video || (preview.player.status() != videosnap::state::FAILED))
 			return;
 		std::string const message = std::string(_("Video preview unavailable: ")) + preview.player.error();
 		ui().draw_text_full(
@@ -137,7 +143,7 @@ void menu_select_launch::video_render(u32 flags)
 		preview.bound = true;
 	}
 
-	if (preview.player.status() == videosnap::state::failed)
+	if (preview.player.status() == videosnap::state::FAILED)
 	{
 		if (preview.displaying_video)
 			preview.bound = false;
@@ -157,11 +163,8 @@ void menu_select_launch::video_render(u32 flags)
 		preview.display_aspect = double(preview.still_bitmap.width()) / preview.still_bitmap.height();
 	}
 
-
 	float const available_width = m_right_content_hbounds.second - m_right_content_hbounds.first;
-
 	float const available_height = m_right_content_vbounds.second - m_right_content_vbounds.first;
-
 	float const ratio = float(preview.display_aspect) * x_aspect();
 	if ((available_width <= 0) || (available_height <= 0) || !(ratio > 0))
 		return;
@@ -177,6 +180,6 @@ void menu_select_launch::video_render(u32 flags)
 
 	float const top = m_right_content_vbounds.first + (available_height - height) * 0.5F;
 	container().add_quad(left, top, left + width, top + height, rgb_t::white(),
-		preview.texture.get(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
+			preview.texture.get(), PRIMFLAG_BLENDMODE(BLENDMODE_ALPHA));
 	draw_failure();
 }

@@ -1,6 +1,9 @@
-// SPDX-License-Identifier: BSD-3-Clause
+// license:BSD-3-Clause
+
 #include "emu.h"
+
 #include "videosnap_ffmpeg.h"
+
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -9,6 +12,7 @@
 #include <string>
 #include <system_error>
 #include <vector>
+
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -20,8 +24,12 @@
 #include <mach-o/dyld.h>
 #endif
 #endif
+
+
 namespace videosnap {
+
 namespace {
+
 namespace fs = std::filesystem;
 std::mutex g_mutex;
 std::unique_ptr<ffmpeg_api> g_api;
@@ -29,15 +37,18 @@ std::string g_error = "FFmpeg libraries have not been loaded";
 std::string g_attempt_folder;
 bool g_attempted = false;
 std::chrono::steady_clock::time_point g_attempt_time;
-std::string path_text(fs::path const &path) {
+
+std::string path_text(fs::path const &path)
+{
 	auto const utf8 = path.u8string();
 	return std::string(reinterpret_cast<char const *>(utf8.data()), utf8.size());
 }
 
-fs::path executable_directory() {
+fs::path executable_directory()
+{
 	std::error_code ec;
 #if defined(_WIN32)
-	std::vector<wchar_t> buffer(32768);
+	std::vector<wchar_t> buffer(32'768);
 	DWORD const length = GetModuleFileNameW(nullptr, buffer.data(), DWORD(buffer.size()));
 	if (length && (length < buffer.size()))
 		return fs::path(std::wstring(buffer.data(), length)).parent_path();
@@ -56,7 +67,8 @@ fs::path executable_directory() {
 	return ec ? fs::path() : current;
 }
 
-std::string library_name(char const *stem, int major) {
+std::string library_name(char const *stem, int major)
+{
 #if defined(_WIN32)
 	return std::string(stem) + "-" + std::to_string(major) + ".dll";
 #elif defined(__APPLE__)
@@ -65,7 +77,8 @@ std::string library_name(char const *stem, int major) {
 	return std::string("lib") + stem + ".so." + std::to_string(major);
 #endif
 }
-void *open_library(fs::path const &directory, std::string const &name) {
+void *open_library(fs::path const &directory, std::string const &name)
+{
 #if defined(_WIN32)
 	if (directory.empty())
 		return reinterpret_cast<void *>(LoadLibraryW(fs::path(name).wstring().c_str()));
@@ -77,7 +90,8 @@ void *open_library(fs::path const &directory, std::string const &name) {
 	return dlopen(path_text(full).c_str(), RTLD_NOW | RTLD_LOCAL);
 #endif
 }
-void *find_symbol(void *library, char const *name) {
+void *find_symbol(void *library, char const *name)
+{
 #if defined(_WIN32)
 	return reinterpret_cast<void *>(GetProcAddress(reinterpret_cast<HMODULE>(library), name));
 #else
@@ -85,7 +99,8 @@ void *find_symbol(void *library, char const *name) {
 #endif
 }
 
-void close_library(void *library) {
+void close_library(void *library)
+{
 #if defined(_WIN32)
 	FreeLibrary(reinterpret_cast<HMODULE>(library));
 #else
@@ -93,19 +108,29 @@ void close_library(void *library) {
 #endif
 }
 
-struct library_info { char const *stem; int major; };
-std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<void *> &opened) {
-	library_info const libraries[5] = {
+struct library_info
+{
+	char const *stem;
+	int major;
+};
+
+std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<void *> &opened)
+{
+	library_info const libraries[5] =
+	{
 		{ "avutil", LIBAVUTIL_VERSION_MAJOR },
 		{ "swresample", LIBSWRESAMPLE_VERSION_MAJOR },
 		{ "swscale", LIBSWSCALE_VERSION_MAJOR },
 		{ "avcodec", LIBAVCODEC_VERSION_MAJOR },
-		{ "avformat", LIBAVFORMAT_VERSION_MAJOR } };
+		{ "avformat", LIBAVFORMAT_VERSION_MAJOR }
+	};
 	void *handles[5] = { };
-	for (int i = 0; i < 5; ++i) {
+	for (int i = 0; i < 5; ++i)
+	{
 		std::string const name = library_name(libraries[i].stem, libraries[i].major);
 		handles[i] = open_library(directory, name);
-		if (!handles[i]) {
+		if (!handles[i])
+		{
 			std::string const where = directory.empty() ? std::string("the system search path") : path_text(directory);
 			return "cannot load " + name + " from " + where;
 		}
@@ -126,7 +151,8 @@ std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<voi
 	VIDEOSNAP_FF_FORMAT(VIDEOSNAP_FF_L4)
 	unsigned const found[5] = { api.avutil_version(), api.swresample_version(), api.swscale_version(),
 		api.avcodec_version(), api.avformat_version() };
-	for (int i = 0; i < 5; ++i) {
+	for (int i = 0; i < 5; ++i)
+	{
 		if ((found[i] >> 16) != unsigned(libraries[i].major))
 			return std::string(libraries[i].stem) + " has the wrong version";
 	}
@@ -135,7 +161,8 @@ std::string try_load(fs::path const &directory, ffmpeg_api &api, std::vector<voi
 }
 }
 
-ffmpeg_api const *ffmpeg(std::string const &folder) {
+ffmpeg_api const *ffmpeg(std::string const &folder)
+{
 	std::lock_guard<std::mutex> lock(g_mutex);
 	if (g_api)
 		return g_api.get();
@@ -158,11 +185,13 @@ ffmpeg_api const *ffmpeg(std::string const &folder) {
 #if defined(_WIN32)
 	UINT const old_mode = SetErrorMode(SEM_FAILCRITICALERRORS);
 #endif
-	for (auto const &directory : candidates) {
+	for (auto const &directory : candidates)
+	{
 		auto api = std::make_unique<ffmpeg_api>();
 		std::vector<void *> opened;
 		std::string const problem = try_load(directory, *api, opened);
-		if (problem.empty()) {
+		if (problem.empty())
+		{
 			g_api = std::move(api);
 			break;
 		}
@@ -173,7 +202,8 @@ ffmpeg_api const *ffmpeg(std::string const &folder) {
 #if defined(_WIN32)
 	SetErrorMode(old_mode);
 #endif
-	if (g_api) {
+	if (g_api)
+	{
 		g_error.clear();
 		return g_api.get();
 	}
@@ -181,7 +211,8 @@ ffmpeg_api const *ffmpeg(std::string const &folder) {
 	return nullptr;
 }
 
-std::string ffmpeg_error() {
+std::string ffmpeg_error()
+{
 	std::lock_guard<std::mutex> lock(g_mutex);
 	return g_error;
 }

@@ -1,8 +1,11 @@
-// SPDX-License-Identifier: BSD-3-Clause
+// license:BSD-3-Clause
+
 #include "emu.h"
+
 #include "videosnap_player.h"
 #include "videosnap_audio.h"
 #include "videosnap_ffmpeg.h"
+
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
@@ -11,8 +14,11 @@
 #include <utility>
 
 namespace videosnap {
+
 namespace {
-void check(ffmpeg_api const &ff, int code, char const *operation) {
+
+void check(ffmpeg_api const &ff, int code, char const *operation)
+{
 	if (code >= 0)
 		return;
 	char text[AV_ERROR_MAX_STRING_SIZE]{};
@@ -20,7 +26,8 @@ void check(ffmpeg_api const &ff, int code, char const *operation) {
 	throw std::runtime_error(std::string(operation) + ": " + text);
 }
 
-struct resources {
+struct resources
+{
 	explicit resources(ffmpeg_api const &api) : ff(api) { }
 	ffmpeg_api const &ff;
 	AVFormatContext *format = nullptr;
@@ -28,7 +35,8 @@ struct resources {
 	AVPacket *packet = nullptr;
 	AVFrame *decoded = nullptr;
 	SwsContext *scale = nullptr;
-	~resources() {
+	~resources()
+	{
 		ff.sws_freeContext(scale);
 		ff.av_frame_free(&decoded);
 		ff.av_packet_free(&packet);
@@ -37,53 +45,66 @@ struct resources {
 	}
 };
 }
-player::~player() { stop(); }
-void player::configure_audio(bool enabled, int volume) {
+player::~player()
+{
+	stop();
+}
+
+void player::configure_audio(bool enabled, int volume)
+{
 	stop();
 	m_audio_enabled = enabled;
 	m_audio_volume = std::clamp(volume, 0, 100);
 }
 
-void player::configure_ffmpeg(std::string folder) {
+void player::configure_ffmpeg(std::string folder)
+{
 	stop();
 	m_ffmpeg_folder = std::move(folder);
 }
 
-std::string player::audio_error() const {
+std::string player::audio_error() const
+{
 	std::lock_guard<std::mutex> lock(m_mutex);
 	return m_audio_error;
 }
 
-void player::stop() {
+void player::stop()
+{
 	m_cancel.store(true);
 	m_wake.notify_all();
 	if (m_thread.joinable()) m_thread.join();
 	std::lock_guard<std::mutex> lock(m_mutex);
 	m_ready = false;
 	m_latest = frame{};
-	m_state = state::stopped;
+	m_state = state::STOPPED;
 	m_error.clear();
 	m_audio_error.clear();
 }
 
-void player::start(std::string path, std::chrono::milliseconds delay) {
+void player::start(std::string path, std::chrono::milliseconds delay)
+{
 	stop();
 	m_cancel.store(false);
 	{
 		std::lock_guard<std::mutex> lock(m_mutex);
-		m_state = state::opening;
+		m_state = state::OPENING;
 	}
 
-	try {
+	try
+	{
 		m_thread = std::thread([this, path = std::move(path), delay] { run(path, delay); });
-	} catch (...) {
+	}
+	catch (...)
+	{
 		std::lock_guard<std::mutex> lock(m_mutex);
-		m_state = state::failed;
+		m_state = state::FAILED;
 		m_error = "Cannot start video worker";
 	}
 }
 
-bool player::take_frame(frame &result) {
+bool player::take_frame(frame &result)
+{
 	std::lock_guard<std::mutex> lock(m_mutex);
 	if (!m_ready)
 		return false;
@@ -92,25 +113,30 @@ bool player::take_frame(frame &result) {
 	return true;
 }
 
-state player::status() const {
+state player::status() const
+{
 	std::lock_guard<std::mutex> lock(m_mutex);
 	return m_state;
 }
 
-std::string player::error() const {
+std::string player::error() const
+{
 	std::lock_guard<std::mutex> lock(m_mutex);
 	return m_error;
 }
 
-bool player::wait_until(std::chrono::steady_clock::time_point time) {
+bool player::wait_until(std::chrono::steady_clock::time_point time)
+{
 	std::unique_lock<std::mutex> lock(m_mutex);
 	m_wake.wait_until(lock, time, [this] { return m_cancel.load(); });
 	return !m_cancel.load();
 }
 
-void player::run(std::string const &path, std::chrono::milliseconds delay) noexcept {
+void player::run(std::string const &path, std::chrono::milliseconds delay) noexcept
+{
 	using clock = std::chrono::steady_clock;
-	try {
+	try
+	{
 		if (!wait_until(clock::now() + std::max(delay, std::chrono::milliseconds(0))))
 			return;
 		ffmpeg_api const *loaded = ffmpeg(m_ffmpeg_folder);
@@ -122,7 +148,8 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 		r.format = ff.avformat_alloc_context();
 		if (!r.format)
 			throw std::bad_alloc();
-		r.format->interrupt_callback.callback = [](void *opaque) -> int {
+		r.format->interrupt_callback.callback = [](void *opaque) -> int
+		{
 			return static_cast<player *>(opaque)->m_cancel.load() ? 1 : 0;
 		};
 		r.format->interrupt_callback.opaque = this;
@@ -161,7 +188,8 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 
 		std::uint64_t sequence = 0, loop = 0;
 
-		for (;;) {
+		for (;;)
+		{
 			if (m_cancel.load())
 				return;
 
@@ -173,7 +201,8 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 
 			std::unique_ptr<audio_output> audio;
 
-			auto report_audio_failure = [this](std::string const &message) {
+			auto report_audio_failure = [this](std::string const &message)
+			{
 				{
 					std::lock_guard<std::mutex> lock(m_mutex);
 					m_audio_error = message;
@@ -185,9 +214,10 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 
 			std::uint64_t loop_frames = 0;
 
-			auto receive = [&]() {
-
-				for (;;) {
+			auto receive = [&]()
+			{
+				for (;;)
+				{
 					if (m_cancel.load())
 						return;
 					int got = ff.avcodec_receive_frame(r.codec, r.decoded);
@@ -197,26 +227,34 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 					AVFrame *f = r.decoded;
 					if (f->width <= 0 || f->height <= 0 || f->width > 8192 || f->height > 8192)
 						throw std::runtime_error("Video dimensions outside preview limits");
-					double raw = f->best_effort_timestamp == AV_NOPTS_VALUE
+					double const raw = f->best_effort_timestamp == AV_NOPTS_VALUE
 						? (first ? 0.0 : base_pts + previous + nominal)
 						: f->best_effort_timestamp * av_q2d(stream->time_base);
-					if (first) {
+					if (first)
+					{
 						base_pts = raw;
-						if (m_audio_enabled && m_audio_volume > 0) {
-							try {
+						if (m_audio_enabled && m_audio_volume > 0)
+						{
+							try
+							{
 								audio = std::make_unique<audio_output>(ff, path, base_pts,
 									m_audio_volume, m_cancel, audio_epoch);
-								if (!audio->wait_ready(std::chrono::milliseconds(3000))) {
+								if (!audio->wait_ready(std::chrono::milliseconds(3'000)))
+								{
 									if (!m_cancel.load())
 									{
 										report_audio_failure("Audio startup timed out after 3000 ms: " + path);
 									}
 									audio.reset();
-								} else if (!audio->error().empty()) {
+								}
+								else if (!audio->error().empty())
+								{
 									report_audio_failure(audio->error());
 									audio.reset();
 								}
-							} catch (std::exception const &e) {
+							}
+							catch (std::exception const &e)
+							{
 								report_audio_failure(e.what());
 								audio.reset();
 							}
@@ -272,27 +310,29 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 						throw std::runtime_error("Incomplete converted frame");
 					output.argb.resize(std::size_t(output.width) * output.height);
 					for (std::size_t i = 0; i < output.argb.size(); ++i)
-						output.argb[i] = 0xff000000U | (std::uint32_t(rgba[i * 4]) << 16)
+						output.argb[i] = 0xff00'0000U | (std::uint32_t(rgba[i * 4]) << 16)
 							| (std::uint32_t(rgba[i * 4 + 1]) << 8) | rgba[i * 4 + 2];
 					{
 						std::lock_guard<std::mutex> lock(m_mutex);
 						m_latest = std::move(output);
 						m_ready = true;
-						m_state = state::playing;
+						m_state = state::PLAYING;
 					}
 					++loop_frames;
 					ff.av_frame_unref(f);
 				}
 			};
 
-			for (;;) {
+			for (;;)
+			{
 				if (m_cancel.load())
 					return;
 				int read = ff.av_read_frame(r.format, r.packet);
 				if (read == AVERROR_EOF)
 					break;
 				check(ff, read, "Read video packet");
-				if (r.packet->stream_index == stream_index) {
+				if (r.packet->stream_index == stream_index)
+				{
 					check(ff, ff.avcodec_send_packet(r.codec, r.packet), "Send compressed video packet");
 					receive();
 				}
@@ -310,22 +350,26 @@ void player::run(std::string const &path, std::chrono::milliseconds delay) noexc
 			ff.avcodec_flush_buffers(r.codec);
 			++loop;
 		}
-	} catch (std::exception const &e) {
+	}
+	catch (std::exception const &e)
+	{
 		if (m_cancel.load())
 			return;
 		std::lock_guard<std::mutex> lock(m_mutex);
 		m_error = e.what();
 		m_ready = false;
 		m_latest = frame{};
-		m_state = state::failed;
-	} catch (...) {
+		m_state = state::FAILED;
+	}
+	catch (...)
+	{
 		if (m_cancel.load())
 			return;
 		std::lock_guard<std::mutex> lock(m_mutex);
 		m_error = "Unknown video worker error";
 		m_ready = false;
 		m_latest = frame{};
-		m_state = state::failed;
+		m_state = state::FAILED;
 	}
 }
 }

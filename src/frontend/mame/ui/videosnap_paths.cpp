@@ -1,9 +1,13 @@
-// SPDX-License-Identifier: BSD-3-Clause
+// license:BSD-3-Clause
+
 #include "emu.h"
+
 #include "videosnap_paths.h"
+
 #include <filesystem>
 #include <system_error>
 #include <vector>
+
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -14,12 +18,16 @@
 #elif defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__)
 #include <unistd.h>
 #endif
+
+
 namespace videosnap {
+
 namespace {
+
 std::filesystem::path executable_directory()
 {
 #if defined(_WIN32)
-	std::vector<wchar_t> buffer(32768);
+	std::vector<wchar_t> buffer(32'768);
 	DWORD const length = GetModuleFileNameW(nullptr, buffer.data(), DWORD(buffer.size()));
 	if (length && (length < buffer.size()))
 		return std::filesystem::path(std::wstring(buffer.data(), length)).parent_path();
@@ -30,7 +38,7 @@ std::filesystem::path executable_directory()
 	if (size && !_NSGetExecutablePath(buffer.data(), &size))
 		return std::filesystem::path(buffer.data()).parent_path();
 #elif defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__)
-	std::vector<char> buffer(32768);
+	std::vector<char> buffer(32'768);
 #if defined(__linux__)
 	char const *link = "/proc/self/exe";
 #elif defined(__FreeBSD__)
@@ -66,14 +74,12 @@ std::string local_video_path(std::string const &relative, std::string const &sea
 		std::size_t begin = 0;
 		while (begin <= search_path.size())
 		{
-
 			auto const end = search_path.find(';', begin);
 
 			auto const entry = search_path.substr(begin,
 				end == std::string::npos ? std::string::npos : end - begin);
 			if (!entry.empty())
 			{
-
 				auto search_directory = std::filesystem::path(std::u8string(entry.begin(), entry.end()));
 				if (search_directory.is_relative())
 					search_directory = directory / search_directory;
@@ -95,7 +101,9 @@ std::string local_video_path(std::string const &relative, std::string const &sea
 
 		return {};
 	}
-
-	catch (std::filesystem::filesystem_error const &) { return {}; }
+	catch (std::filesystem::filesystem_error const &)
+	{
+		return {};
+	}
 }
 }

@@ -1,13 +1,15 @@
-// SPDX-License-Identifier: BSD-3-Clause
+// license:BSD-3-Clause
+
 #include "emu.h"
+
 #include "videosnap_audio.h"
 #include "videosnap_ffmpeg.h"
-#include <portaudio.h>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cerrno>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <mutex>
@@ -17,13 +19,19 @@
 #include <utility>
 #include <vector>
 
+#include <portaudio.h>
+
 namespace videosnap {
+
 namespace {
-double steady_seconds() {
+
+double steady_seconds()
+{
 	return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-void ffcheck(ffmpeg_api const &ff, int result, char const *where) {
+void ffcheck(ffmpeg_api const &ff, int result, char const *where)
+{
 	if (result >= 0)
 		return;
 	char text[AV_ERROR_MAX_STRING_SIZE]{};
@@ -31,12 +39,14 @@ void ffcheck(ffmpeg_api const &ff, int result, char const *where) {
 	throw std::runtime_error(std::string(where) + ": " + text);
 }
 
-void pacheck(PaError result, char const *where) {
+void pacheck(PaError result, char const *where)
+{
 	if (result != paNoError)
 		throw std::runtime_error(std::string(where) + ": " + Pa_GetErrorText(result));
 }
 
-struct audio_resources {
+struct audio_resources
+{
 	explicit audio_resources(ffmpeg_api const &api) : ff(api) { }
 	ffmpeg_api const &ff;
 	AVFormatContext *format = nullptr;
@@ -46,7 +56,8 @@ struct audio_resources {
 	SwrContext *swr = nullptr;
 	PaStream *stream = nullptr;
 	bool pa_initialized = false;
-	~audio_resources() {
+	~audio_resources()
+	{
 		if (stream)
 		{
 			Pa_AbortStream(stream);
@@ -64,10 +75,16 @@ struct audio_resources {
 };
 }
 
-struct audio_output::implementation {
+struct audio_output::implementation
+{
 	ffmpeg_api const &ff;
-	struct sample { std::int64_t index; float left, right; };
-	static constexpr std::uint64_t capacity = 192000;
+	struct sample
+	{
+		std::int64_t index;
+		float left, right;
+	};
+
+	static constexpr std::uint64_t CAPACITY = 192'000;
 	std::vector<sample> ring;
 	std::atomic<std::uint64_t> read{0}, written{0};
 	std::atomic<bool> stopped{false}, ready{false};
@@ -76,7 +93,7 @@ struct audio_output::implementation {
 	std::thread worker;
 	mutable std::mutex mutex;
 	std::string failure;
-	int sample_rate = 48000, channels = 2;
+	int sample_rate = 48'000, channels = 2;
 	float gain;
 	double origin;
 	double latency = 0.1;
@@ -85,25 +102,34 @@ struct audio_output::implementation {
 	double pa_to_steady = 0;
 
 	implementation(ffmpeg_api const &api, std::string filename, double media_origin, int volume,
-		std::atomic<bool> &cancel, std::atomic<double> &start)
-		: ff(api), ring(capacity), owner_cancel(cancel), epoch(start),
-		  gain(float(std::clamp(volume, 0, 100)) / 100.0F), origin(media_origin) {
+			std::atomic<bool> &cancel, std::atomic<double> &start)
+		: ff(api)
+		, ring(CAPACITY)
+		, owner_cancel(cancel)
+		, epoch(start)
+		, gain(float(std::clamp(volume, 0, 100)) / 100.0F)
+		, origin(media_origin)
+	{
 		worker = std::thread([this, filename = std::move(filename)] { run(filename); });
 	}
-	~implementation() {
+	~implementation()
+	{
 		stopped.store(true);
-		if (worker.joinable()) worker.join();
+		if (worker.joinable())
+			worker.join();
 	}
 
 	bool cancelled() const { return stopped.load() || owner_cancel.load(); }
 	static int callback(void const *, void *output, unsigned long count,
-		PaStreamCallbackTimeInfo const *time, PaStreamCallbackFlags, void *opaque) {
+			PaStreamCallbackTimeInfo const *time, PaStreamCallbackFlags, void *opaque)
+		{
 		auto &self = *static_cast<implementation *>(opaque);
 		auto *dst = static_cast<float *>(output);
 		std::fill_n(dst, std::size_t(count) * self.channels, 0.0F);
 		if (self.cancelled())
 			return paAbort;
-		if (!self.mapped) {
+		if (!self.mapped)
+		{
 			self.pa_to_steady = steady_seconds() - time->currentTime;
 			self.mapped = true;
 		}
@@ -120,48 +146,66 @@ struct audio_output::implementation {
 		std::int64_t const first = std::llround(desired);
 		auto rd = self.read.load(std::memory_order_relaxed);
 		auto const wr = self.written.load(std::memory_order_acquire);
-		for (unsigned long i = 0; i < count; ++i) {
+		for (unsigned long i = 0; i < count; ++i)
+		{
 			auto const target = first + std::int64_t(i);
 			if (target < 0)
 				continue;
-			while (rd < wr && self.ring[rd % capacity].index < target) ++rd;
+			while (rd < wr && self.ring[rd % CAPACITY].index < target)
+				++rd;
 			if (rd == wr)
 				continue;
-			auto const &s = self.ring[rd % capacity];
+			auto const &s = self.ring[rd % CAPACITY];
 			if (s.index > target + 1)
 				continue;
 
 			float const left = std::clamp(s.left * self.gain, -1.0F, 1.0F);
 			float const right = std::clamp(s.right * self.gain, -1.0F, 1.0F);
-			if (self.channels == 1) dst[i] = (left + right) * 0.5F;
-			else { dst[i * 2] = left; dst[i * 2 + 1] = right; }
+			if (self.channels == 1)
+			{
+				dst[i] = (left + right) * 0.5F;
+			}
+			else
+			{
+				dst[i * 2] = left;
+				dst[i * 2 + 1] = right;
+			}
 			++rd;
 		}
 		self.read.store(rd, std::memory_order_release);
 		return paContinue;
 	}
 
-	void push(float const *samples, int count, std::int64_t &position) {
-		for (int i = 0; i < count && !cancelled();) {
+	void push(float const *samples, int count, std::int64_t &position)
+	{
+		for (int i = 0; i < count && !cancelled();)
+		{
 			auto wr = written.load(std::memory_order_relaxed);
 			auto const rd = read.load(std::memory_order_acquire);
-			auto const space = capacity - (wr - rd);
-			if (!space) { std::this_thread::sleep_for(std::chrono::milliseconds(1)); continue; }
+			auto const space = CAPACITY - (wr - rd);
+			if (!space)
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				continue;
+			}
 			int const batch = std::min<int>(int(space), count - i);
 			for (int j = 0; j < batch; ++j, ++i, ++position, ++wr)
-				ring[wr % capacity] = sample{position, samples[i * 2], samples[i * 2 + 1]};
+				ring[wr % CAPACITY] = sample{position, samples[i * 2], samples[i * 2 + 1]};
 			written.store(wr, std::memory_order_release);
 			if (wr >= std::uint64_t(sample_rate / 5)) ready.store(true, std::memory_order_release);
 		}
 	}
 
-	void run(std::string const &filename) noexcept {
-		try {
+	void run(std::string const &filename) noexcept
+	{
+		try
+		{
 			audio_resources r(ff);
 			r.format = ff.avformat_alloc_context();
 			if (!r.format)
 				throw std::bad_alloc();
-			r.format->interrupt_callback.callback = [](void *p) -> int {
+			r.format->interrupt_callback.callback = [](void *p) -> int
+			{
 				return static_cast<implementation *>(p)->cancelled() ? 1 : 0;
 			};
 			r.format->interrupt_callback.opaque = this;
@@ -174,7 +218,8 @@ struct audio_output::implementation {
 			ffcheck(ff, ff.avformat_find_stream_info(r.format, nullptr), "Read audio streams");
 
 			int const index = ff.av_find_best_stream(r.format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
-			if (index == AVERROR_STREAM_NOT_FOUND) {
+			if (index == AVERROR_STREAM_NOT_FOUND)
+			{
 				ready.store(true, std::memory_order_release);
 				return; // A video-only file is not an error.
 			}
@@ -241,7 +286,8 @@ struct audio_output::implementation {
 
 			std::vector<float> converted;
 
-			auto convert = [&](AVFrame *frame) {
+			auto convert = [&](AVFrame const *frame)
+			{
 				int const input_count = frame ? frame->nb_samples : 0;
 				auto const delay = ff.swr_get_delay(r.swr, r.codec->sample_rate);
 				int const output_count = int(ff.av_rescale_rnd(delay + input_count,
@@ -253,29 +299,42 @@ struct audio_output::implementation {
 
 				std::uint8_t *planes[] = {bytes};
 				int count = 0;
-				if (frame) {
+				if (frame)
+				{
 					std::vector<std::uint8_t const *> input(std::size_t(r.codec->ch_layout.nb_channels));
-					if (ff.av_sample_fmt_is_planar(r.codec->sample_fmt)) {
+					if (ff.av_sample_fmt_is_planar(r.codec->sample_fmt))
+					{
 						for (std::size_t i = 0; i < input.size(); ++i) input[i] = frame->extended_data[i];
-					} else input[0] = frame->extended_data[0];
+					}
+					else
+					{
+						input[0] = frame->extended_data[0];
+					}
 					count = ff.swr_convert(r.swr, planes, output_count, input.data(), input_count);
-				} else count = ff.swr_convert(r.swr, planes, output_count, nullptr, 0);
+				}
+				else
+				{
+					count = ff.swr_convert(r.swr, planes, output_count, nullptr, 0);
+				}
 				ffcheck(ff, count, "Resample preview audio");
 				push(converted.data(), count, position);
 				return count;
 			};
 
-			auto receive = [&]() {
-
-				for (;;) {
+			auto receive = [&]()
+			{
+				for (;;)
+				{
 					if (cancelled())
 						return;
 					int const got = ff.avcodec_receive_frame(r.codec, r.frame);
 					if (got == AVERROR(EAGAIN) || got == AVERROR_EOF)
 						return;
 					ffcheck(ff, got, "Decode preview audio");
-					if (!have_position) {
-						if (r.frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+					if (!have_position)
+					{
+						if (r.frame->best_effort_timestamp != AV_NOPTS_VALUE)
+						{
 							double const pts = r.frame->best_effort_timestamp * av_q2d(stream->time_base);
 							position = std::llround((pts - origin) * sample_rate);
 						}
@@ -286,14 +345,16 @@ struct audio_output::implementation {
 				}
 			};
 
-			for (;;) {
+			for (;;)
+			{
 				if (cancelled())
 					return;
 				int const got = ff.av_read_frame(r.format, r.packet);
 				if (got == AVERROR_EOF)
 					break;
 				ffcheck(ff, got, "Read preview audio packet");
-				if (r.packet->stream_index == index) {
+				if (r.packet->stream_index == index)
+				{
 					ffcheck(ff, ff.avcodec_send_packet(r.codec, r.packet), "Send audio packet");
 					receive();
 				}
@@ -305,14 +366,18 @@ struct audio_output::implementation {
 			ready.store(true, std::memory_order_release);
 			// Keep the callback alive while its queued tail drains.
 			while (!cancelled()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
-		} catch (std::exception const &e) {
+		}
+		catch (std::exception const &e)
+		{
 			if (!cancelled())
 			{
 				std::lock_guard<std::mutex> lock(mutex);
 				failure = e.what();
 			}
 			ready.store(true, std::memory_order_release);
-		} catch (...) {
+		}
+		catch (...)
+		{
 			if (!cancelled())
 			{
 				std::lock_guard<std::mutex> lock(mutex);
@@ -322,14 +387,18 @@ struct audio_output::implementation {
 		}
 	}
 };
-audio_output::audio_output(ffmpeg_api const &ff, std::string filename, double origin, int volume,
-	std::atomic<bool> &cancel, std::atomic<double> &epoch)
-	: m_impl(std::make_unique<implementation>(ff, std::move(filename), origin, volume, cancel, epoch)) { }
-audio_output::~audio_output() = default;
-bool audio_output::wait_ready(std::chrono::milliseconds timeout) {
 
+audio_output::audio_output(ffmpeg_api const &ff, std::string filename, double origin, int volume,
+		std::atomic<bool> &cancel, std::atomic<double> &epoch)
+	: m_impl(std::make_unique<implementation>(ff, std::move(filename), origin, volume, cancel, epoch)) { }
+
+audio_output::~audio_output() = default;
+
+bool audio_output::wait_ready(std::chrono::milliseconds timeout)
+{
 	auto const end = std::chrono::steady_clock::now() + timeout;
-	while (!m_impl->ready.load(std::memory_order_acquire)) {
+	while (!m_impl->ready.load(std::memory_order_acquire))
+	{
 		if (m_impl->cancelled() || std::chrono::steady_clock::now() >= end)
 			return false;
 		std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -338,12 +407,14 @@ bool audio_output::wait_ready(std::chrono::milliseconds timeout) {
 	return true;
 }
 
-std::string audio_output::error() const {
+std::string audio_output::error() const
+{
 	std::lock_guard<std::mutex> lock(m_impl->mutex);
 	return m_impl->failure;
 }
 
-double audio_output::lead_seconds() const {
+double audio_output::lead_seconds() const
+{
 	return m_impl->has_output ? std::max(0.15, m_impl->latency + 0.05) : 0.0;
 }
 }
